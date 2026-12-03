@@ -1,3 +1,4 @@
+
 name: Matt Read Android APK Build
 
 on:
@@ -17,11 +18,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract Android Project
+      - name: Extract ZIP
         run: |
           mkdir source
           unzip -o "*.zip" -d source
-          find source -name build.gradle.kts
+
+      - name: Find Android Project
+        run: |
+          PROJECT_DIR=$(dirname "$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)")
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Android Gradle project not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          touch "$PROJECT_DIR/gradle.properties"
+          echo "android.useAndroidX=true" >> "$PROJECT_DIR/gradle.properties"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -29,19 +40,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle 8.7
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
       - name: Build Debug APK
         run: |
-          cd source/MattReadPronBlock
+          cd "$PROJECT_DIR"
           gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MattReadPronBlock-APK
-          path: source/MattReadPronBlock/app/build/outputs/apk/debug/*.apk
+          path: source/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
